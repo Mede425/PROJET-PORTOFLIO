@@ -8,7 +8,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Syncopate:wght@700&display=swap" rel="stylesheet">
 
-    <script type="module" src="https://unpkg.com/@splinetool/viewer@1.12.28/build/spline-viewer.js"></script>
+    <script>
+        // Le fond 3D Spline se charge après l'affichage de la page, pour ne pas la bloquer
+        window.addEventListener('load', function () {
+            var load = function () {
+                var s = document.createElement('script');
+                s.type = 'module';
+                s.src = 'https://unpkg.com/@splinetool/viewer@1.12.28/build/spline-viewer.js';
+                document.head.appendChild(s);
+            };
+            if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
+            else setTimeout(load, 300);
+        });
+    </script>
 
     <style>
         :root {
@@ -1359,6 +1371,37 @@
                 cursorOutline.classList.remove('cursor-hidden');
             });
         });
+
+        // Coupe le fond 3D quand il est entièrement masqué (cartes opaques ou fenêtre de projet ouverte)
+        (function () {
+            const bg = document.querySelector('.spline-background');
+            const gallery = document.querySelector('.gallery-section');
+            let hidden = false, ticking = false;
+
+            function covered() {
+                if (document.querySelector('.project-overlay.active')) return true;
+                return window.scrollY >= gallery.offsetTop + gallery.offsetHeight * 0.2 + 50;
+            }
+            function update() {
+                ticking = false;
+                const c = covered();
+                if (c !== hidden) { hidden = c; bg.style.display = c ? 'none' : ''; }
+            }
+            function request() {
+                if (!ticking) { ticking = true; requestAnimationFrame(update); }
+            }
+            window.addEventListener('scroll', request, { passive: true });
+            window.addEventListener('resize', request);
+            const mo = new MutationObserver(function () {
+                // laisse finir le fondu d'ouverture avant de couper le fond ; réaffiche tout de suite à la fermeture
+                if (document.querySelector('.project-overlay.active')) setTimeout(request, 600);
+                else request();
+            });
+            document.querySelectorAll('.project-overlay').forEach(function (o) {
+                mo.observe(o, { attributes: true, attributeFilter: ['class'] });
+            });
+            update();
+        })();
 
         // 4. ANIMATIONS SCROLL
         
